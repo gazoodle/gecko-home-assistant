@@ -20,7 +20,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up fan platform."""
     spaman: GeckoSpaManager = hass.data[DOMAIN][entry.entry_id]
-    if spaman.facade is not None:
+    if spaman.can_use_facade and spaman.facade is not None:
         async_add_entities(
             [
                 GeckoFan(spaman, entry, pump)

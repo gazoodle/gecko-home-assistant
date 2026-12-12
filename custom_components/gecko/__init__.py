@@ -84,6 +84,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Handle removal of an entry."""
     spaman: GeckoSpaManager = hass.data[DOMAIN][entry.entry_id]
+    spaman.stop_event_processing()
     unloaded = await spaman.unload_platforms()
     if unloaded:
         _LOGGER.debug("Close SpaMan")

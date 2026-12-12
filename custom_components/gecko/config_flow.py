@@ -28,7 +28,6 @@ class GeckoFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for Gecko."""
 
     VERSION = 2
-    CONNECTION_CLASS = config_entries.CONN_CLASS_LOCAL_PUSH
 
     def __init__(self) -> None:
         """Initialize the flow handler class."""
@@ -38,6 +37,13 @@ class GeckoFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self._static_ip = None
         self._client_id = f"{uuid.uuid4()}"
         self._spaman = GeckoSpaManager(self._client_id, None, None)
+        self._spaman_entered = False
+
+    async def _async_close_spaman(self) -> None:
+        """Close the temporary spa manager used during discovery."""
+        if self._spaman_entered:
+            self._spaman_entered = False
+            await self._spaman.__aexit__(None, None, None)
 
     def async_show_user_form(self) -> ConfigFlowResult:
         """Let the user provide an IP address, or indicate they want to search."""
@@ -101,7 +107,9 @@ class GeckoFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is None:
             _LOGGER.info("Choose scan or address")
-            await self._spaman.__aenter__()
+            if not self._spaman_entered:
+                await self._spaman.__aenter__()
+                self._spaman_entered = True
             # Clear errors
             self._errors = {}
             return self.async_show_user_form()
@@ -116,14 +124,10 @@ class GeckoFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         await self._spaman.wait_for_descriptors()
         _LOGGER.info("Scan is complete")
 
-        if self._spaman.spa_descriptors is None:
+        if not self._spaman.spa_descriptors:
             # There are no spas found on your network
             _LOGGER.warning("No spas found on the local network")
-            return self.async_abort(reason="no_spas")
-
-        if len(self._spaman.spa_descriptors) == 0:
-            # There are no spas found on your network
-            _LOGGER.warning("No spas found on the local network")
+            await self._async_close_spaman()
             return self.async_abort(reason="no_spas")
 
         self._errors = {}
@@ -151,6 +155,7 @@ class GeckoFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_SPA_ADDRESS: self._static_ip,
             CONF_CLIENT_ID: self._client_id,
         }
+        await self._async_close_spaman()
         return self.async_create_entry(
             title=user_input[CONF_SPA_NAME], data=config_data
         )

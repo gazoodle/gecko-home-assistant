@@ -23,7 +23,7 @@ async def async_setup_entry(
     """Set up binary_sensor platform."""
     spaman: GeckoSpaManager = hass.data[DOMAIN][entry.entry_id]
     _LOGGER.debug("Load binary sensor platform")
-    if spaman.facade is not None:
+    if spaman.can_use_facade and spaman.facade is not None:
         async_add_entities(
             [
                 GeckoBinarySensor(spaman, entry, sensor)

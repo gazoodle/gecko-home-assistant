@@ -1,6 +1,8 @@
 """GeckoEntity class."""
 
+import contextlib
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from geckolib import GeckoAutomationBase, Observable
@@ -33,7 +35,27 @@ class GeckoEntityBase(Entity):
         self._name = name
         self._parent_name = parent_name
         self._entity_category: str | None = None
+        self._watched_observables: list[
+            tuple[Observable, Callable[[Any, Any, Any], None]]
+        ] = []
         _LOGGER.info("Setup entity %r", self)
+
+    def _watch(
+        self,
+        observable: Observable,
+        callback: Callable[[Any, Any, Any], None],
+    ) -> None:
+        """Register an observer and track it for cleanup on removal."""
+        observable.watch(callback)
+        self._watched_observables.append((observable, callback))
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Clean up all registered geckolib observers when removed."""
+        for observable, callback in self._watched_observables:
+            with contextlib.suppress(ValueError):
+                observable.unwatch(callback)
+        self._watched_observables.clear()
+        await super().async_will_remove_from_hass()
 
     @property
     def unique_id(self) -> str:
@@ -48,24 +70,29 @@ class GeckoEntityBase(Entity):
     @property
     def device_info(self) -> DeviceInfo | None:
         """Get device information."""
-        info = DeviceInfo()
-        info["identifiers"] = {(DOMAIN, self.spaman.unique_id)}
-        info["name"] = self.spaman.spa_name
-        info["manufacturer"] = "Gecko Alliance"
         if self.spaman.facade is not None:
-            info["model"] = (
-                f"{self.spaman.facade.spa.pack} {self.spaman.facade.spa.version}"
+            return DeviceInfo(
+                identifiers={(DOMAIN, self.spaman.unique_id)},
+                name=self.spaman.spa_name,
+                manufacturer="Gecko Alliance",
+                model=(
+                    f"{self.spaman.facade.spa.pack} {self.spaman.facade.spa.version}"
+                ),
+                sw_version=(
+                    f"SpaPack:v{self.spaman.facade.spa.revision} "
+                    f"Config:{self.spaman.facade.spa.config_version} "
+                    f"Log:{self.spaman.facade.spa.log_version}"
+                ),
+                hw_version=(
+                    f"EN:{self.spaman.facade.spa.intouch_version_en} "
+                    f"CO:{self.spaman.facade.spa.intouch_version_co}"
+                ),
             )
-            info["sw_version"] = (
-                f"SpaPack:v{self.spaman.facade.spa.revision} "
-                f"Config:{self.spaman.facade.spa.config_version} "
-                f"Log:{self.spaman.facade.spa.log_version}"
-            )
-            info["hw_version"] = (
-                f"EN:{self.spaman.facade.spa.intouch_version_en} "
-                f"CO:{self.spaman.facade.spa.intouch_version_co}"
-            )
-        return info
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.spaman.unique_id)},
+            name=self.spaman.spa_name,
+            manufacturer="Gecko Alliance",
+        )
 
     @property
     def entity_category(self) -> str | None:
@@ -73,7 +100,7 @@ class GeckoEntityBase(Entity):
         return self._entity_category
 
     @property
-    def extra_state_attributes(self) -> str | None:
+    def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return the extra state attributes."""
         return None
 
@@ -107,7 +134,7 @@ class GeckoEntity(GeckoEntityBase):
         )
         self._automation_entity = automation_entity
         if isinstance(automation_entity, Observable):
-            self._automation_entity.watch(self._on_change)
+            self._watch(self._automation_entity, self._on_change)
         if entity_category is not None:
             self._entity_category = entity_category
 

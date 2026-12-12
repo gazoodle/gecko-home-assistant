@@ -74,7 +74,7 @@ class GeckoReminderDate(GeckoEntityBase, DateEntity):
             spaman.spa_name,
         )
         self._reminder_type = reminder_type
-        self.spaman.facade.reminders_manager.watch(self._on_change)
+        self._watch(self.spaman.facade.reminders_manager, self._on_change)
         self._entity_category = EntityCategory.CONFIG
 
     @property

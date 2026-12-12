@@ -5,17 +5,30 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from geckolib import GeckoAutomationBase, GeckoErrorSensor, GeckoReminderType
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, ERROR_COUNT_TOLERANCE, SENSOR
+from .const import DOMAIN, SENSOR
 from .entity import GeckoEntity, GeckoEntityBase
 from .spa_manager import GeckoSpaManager
 
 _LOGGER = logging.getLogger(__name__)
+
+_TEMP_UNIT_MAP: dict[str, str] = {
+    "C": UnitOfTemperature.CELSIUS,
+    "c": UnitOfTemperature.CELSIUS,
+    "°C": UnitOfTemperature.CELSIUS,
+    "F": UnitOfTemperature.FAHRENHEIT,
+    "f": UnitOfTemperature.FAHRENHEIT,
+    "°F": UnitOfTemperature.FAHRENHEIT,
+}
 
 
 async def async_setup_entry(
@@ -40,7 +53,13 @@ async def async_setup_entry(
         )
     if spaman.radio_sensor is not None:
         sensors.append(
-            GeckoSensor(spaman, entry, spaman.radio_sensor, EntityCategory.DIAGNOSTIC)
+            GeckoSensor(
+                spaman,
+                entry,
+                spaman.radio_sensor,
+                EntityCategory.DIAGNOSTIC,
+                SensorStateClass.MEASUREMENT,
+            )
         )
     if spaman.channel_sensor is not None:
         sensors.append(
@@ -58,13 +77,13 @@ async def async_setup_entry(
             )
         if spaman.facade.water_heater.target_temperature_sensor is not None:
             sensors.append(
-                GeckoSensor(
+                GeckoTemperatureSensor(
                     spaman, entry, spaman.facade.water_heater.target_temperature_sensor
                 )
             )
         if spaman.facade.water_heater.real_target_temperature_sensor is not None:
             sensors.append(
-                GeckoSensor(
+                GeckoTemperatureSensor(
                     spaman,
                     entry,
                     spaman.facade.water_heater.real_target_temperature_sensor,
@@ -90,20 +109,66 @@ async def async_setup_entry(
 class GeckoSensor(GeckoEntity, SensorEntity):
     """Gecko Sensor class."""
 
+    def __init__(
+        self,
+        spaman: GeckoSpaManager,
+        config_entry: ConfigEntry,
+        automation_entity: GeckoAutomationBase,
+        entity_category: EntityCategory | None = None,
+        state_class: SensorStateClass | None = None,
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(spaman, config_entry, automation_entity, entity_category)
+        if state_class is not None:
+            self._attr_state_class = state_class
+
     @property
     def native_value(self) -> Any:
         """Return the native value of the sensor."""
         return self._automation_entity.state
 
     @property
-    def native_unit_of_measurement(self) -> str:
+    def native_unit_of_measurement(self) -> str | None:
         """Return the unit of measurement."""
         return self._automation_entity.unit_of_measurement
 
     @property
-    def device_class(self) -> str:
+    def device_class(self) -> str | None:
         """Return the device class of the sensor."""
         return self._automation_entity.device_class
+
+
+class GeckoTemperatureSensor(GeckoSensor):
+    """Gecko temperature sensor with normalized units and statistics."""
+
+    def __init__(
+        self,
+        spaman: GeckoSpaManager,
+        config_entry: ConfigEntry,
+        automation_entity: GeckoAutomationBase,
+        entity_category: EntityCategory | None = None,
+    ) -> None:
+        """Initialize the temperature sensor."""
+        super().__init__(
+            spaman,
+            config_entry,
+            automation_entity,
+            entity_category,
+            SensorStateClass.MEASUREMENT,
+        )
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        """Return the normalized HA temperature unit."""
+        raw_unit = self._automation_entity.unit_of_measurement
+        if raw_unit is None:
+            return None
+        return _TEMP_UNIT_MAP.get(raw_unit, raw_unit)
+
+    @property
+    def device_class(self) -> SensorDeviceClass:
+        """Return temperature device class."""
+        return SensorDeviceClass.TEMPERATURE
 
 
 class GeckoReminderSensor(GeckoEntityBase, SensorEntity):
@@ -124,7 +189,7 @@ class GeckoReminderSensor(GeckoEntityBase, SensorEntity):
             spaman.spa_name,
         )
         self._reminder_type = reminder_type
-        self.spaman.facade.reminders_manager.watch(self._on_change)
+        self._watch(self.spaman.facade.reminders_manager, self._on_change)
 
     @property
     def native_value(self) -> datetime | None:
@@ -197,7 +262,7 @@ class GeckoErrorTextSensor(GeckoEntityBase, SensorEntity):
             spaman.spa_name,
         )
         self._error_sensor = error_sensor
-        self._error_sensor.watch(self._on_change)
+        self._watch(self._error_sensor, self._on_change)
         self._entity_category = EntityCategory.DIAGNOSTIC
 
     @property
@@ -223,7 +288,7 @@ class GeckoErrorTextSensor(GeckoEntityBase, SensorEntity):
             self.async_schedule_update_ha_state(force_refresh=True)
 
 
-class GeckoCurrentTemperatureSensor(GeckoSensor):
+class GeckoCurrentTemperatureSensor(GeckoTemperatureSensor):
     """Current temperature sensor."""
 
     def __init__(
@@ -237,15 +302,9 @@ class GeckoCurrentTemperatureSensor(GeckoSensor):
         """Initialize the current temp sensor."""
         super().__init__(spaman, config_entry, automation_entity, entity_category)
         self.valid_entity = valid_entity
-        self._error_count = 0
-        self.valid_entity.watch(self._on_change)
+        self._watch(self.valid_entity, self._on_change)
 
-    def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
-        if self.valid_entity.is_available:
-            self._attr_available = True
-            self._error_count = 0
-        else:
-            self._error_count += 1
-            if self._error_count > ERROR_COUNT_TOLERANCE:
-                self._attr_available = False
-        return super()._on_change(_sender, _old_value, _new_value)
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return extra state attributes."""
+        return {"temperature_valid": self.valid_entity.is_available}

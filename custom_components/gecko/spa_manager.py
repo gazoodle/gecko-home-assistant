@@ -38,22 +38,31 @@ class GeckoSpaManager(GeckoAsyncSpaMan):
         self.entry: ConfigEntry | None = entry
 
         self._can_use_facade = False
+        self._closing = False
 
-        self.platforms = []
+        self.platforms: list[str] = []
         self._event_queue: asyncio.Queue = asyncio.Queue()
 
     async def __aenter__(self) -> Self:
         """Perform async enter."""
+        self._closing = False
         await super().__aenter__()
-        self.add_task(
-            self._queue_loop(), "Home Assistant Gecko Spa Manager", "HASPAMAN"
-        )
+        if self.hass is not None and self.entry is not None:
+            self.add_task(
+                self._queue_loop(), "Home Assistant Gecko Spa Manager", "HASPAMAN"
+            )
         return self
 
     async def __aexit__(self, *exc_info: object) -> None:
         """Support async with."""
-        self.cancel_key_tasks("HASPAMAN")
+        self.stop_event_processing()
         return await super().__aexit__(*exc_info)
+
+    def stop_event_processing(self) -> None:
+        """Stop processing queued HA events during unload/shutdown."""
+        self._closing = True
+        self._can_use_facade = False
+        self.cancel_key_tasks("HASPAMAN")
 
     @property
     def can_use_facade(self) -> bool:
@@ -61,19 +70,35 @@ class GeckoSpaManager(GeckoAsyncSpaMan):
         return self._can_use_facade
 
     async def _queue_loop(self) -> None:
-        while True:
+        while not self._closing:
             event = await self._event_queue.get()
+            if self._closing:
+                break
             # One unhandled exception must not kill event processing for
             # the lifetime of the integration
             try:
                 if event == GeckoSpaEvent.CLIENT_FACADE_IS_READY:
+                    facade = self.facade
+                    if facade is None:
+                        _LOGGER.debug(
+                            "Facade already torn down before ready event was handled"
+                        )
+                        continue
                     # Wait for a single update so we have reminders and watercare
                     try:
-                        await self.facade.wait_for_one_update()
+                        await asyncio.wait_for(
+                            facade.wait_for_one_update(), timeout=30
+                        )
                     except Exception:  # noqa: BLE001
                         _LOGGER.warning(
                             "Failed to wait for one update during ready event"
                         )
+                    if self._closing or self.facade is None:
+                        _LOGGER.debug(
+                            "Facade torn down while waiting for initial update"
+                        )
+                        self._can_use_facade = False
+                        continue
                     self._can_use_facade = True
                     await self.reload()
 
@@ -94,6 +119,8 @@ class GeckoSpaManager(GeckoAsyncSpaMan):
     async def handle_event(self, event: GeckoSpaEvent, **_kwargs: Any) -> None:
         """Handle spa manager events."""
         _LOGGER.debug("Event: %s, state %s", event, self.spa_state)
+        if self._closing or self.hass is None or self.entry is None:
+            return
         # The Geckolib spa manager issues events as they happen, and sometimes
         # this is what you want, but for HA, we want to serialise some of them
         # because otherwise we end up trying to build platforms at the same time
@@ -101,21 +128,26 @@ class GeckoSpaManager(GeckoAsyncSpaMan):
 
     async def unload_platforms(self) -> bool:
         """Unload the platforms that were previously loaded."""
+        if self.hass is None or self.entry is None:
+            return True
         if self.platforms:
             _LOGGER.debug("Unload platforms %s", self.platforms)
 
             unloaded: bool = await self.hass.config_entries.async_unload_platforms(
                 self.entry, self.platforms
             )
-            self.platforms = []
+            if unloaded:
+                self.platforms = []
+            else:
+                _LOGGER.warning("Failed to unload platforms %s", self.platforms)
             return unloaded
         return True
 
     async def load_platforms(self) -> None:
         """Load the appropriate platforms."""
-        platforms = [SENSOR, BUTTON]
-        if self._can_use_facade:
-            platforms = PLATFORMS
+        if self._closing or self.hass is None or self.entry is None:
+            return
+        platforms = list(PLATFORMS) if self._can_use_facade else [SENSOR, BUTTON]
         self.platforms = platforms
 
         _LOGGER.debug("Load platforms %s", platforms)
@@ -128,8 +160,10 @@ class GeckoSpaManager(GeckoAsyncSpaMan):
 
     async def reload(self) -> None:
         """Reload the platforms."""
-        await self.unload_platforms()
-        await self.load_platforms()
+        if self._closing:
+            return
+        if await self.unload_platforms():
+            await self.load_platforms()
 
     @property
     def show_ping_sensor(self) -> bool:
