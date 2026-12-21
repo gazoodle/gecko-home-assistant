@@ -48,24 +48,27 @@ class GeckoEntityBase(Entity):
     @property
     def device_info(self) -> DeviceInfo | None:
         """Get device information."""
-        info = DeviceInfo()
-        info["identifiers"] = {(DOMAIN, self.spaman.unique_id)}
-        info["name"] = self.spaman.spa_name
-        info["manufacturer"] = "Gecko Alliance"
-        if self.spaman.facade is not None:
-            info["model"] = (
-                f"{self.spaman.facade.spa.pack} {self.spaman.facade.spa.version}"
+        facade = self.spaman.facade
+        if facade is None:
+            return DeviceInfo(
+                identifiers={(DOMAIN, self.spaman.unique_id)},
+                name=self.spaman.spa_name,
+                manufacturer="Gecko Alliance",
             )
-            info["sw_version"] = (
-                f"SpaPack:v{self.spaman.facade.spa.revision} "
-                f"Config:{self.spaman.facade.spa.config_version} "
-                f"Log:{self.spaman.facade.spa.log_version}"
-            )
-            info["hw_version"] = (
-                f"EN:{self.spaman.facade.spa.intouch_version_en} "
-                f"CO:{self.spaman.facade.spa.intouch_version_co}"
-            )
-        return info
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.spaman.unique_id)},
+            name=self.spaman.spa_name,
+            manufacturer="Gecko Alliance",
+            model=f"{facade.spa.pack} {facade.spa.version}",
+            sw_version=(
+                f"SpaPack:v{facade.spa.revision} "
+                f"Config:{facade.spa.config_version} "
+                f"Log:{facade.spa.log_version}"
+            ),
+            hw_version=(
+                f"EN:{facade.spa.intouch_version_en} CO:{facade.spa.intouch_version_co}"
+            ),
+        )
 
     @property
     def entity_category(self) -> str | None:
