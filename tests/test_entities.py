@@ -1,11 +1,13 @@
 """Entity tests that need neither a spa nor a running Home Assistant."""
 
 import asyncio
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from geckolib import Observable
+from geckolib import GeckoReminderType, Observable
 from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.util import dt as dt_util
 
 from custom_components.gecko.climate import GeckoClimate
 from custom_components.gecko.config_flow import GeckoOptionsFlowHandler
@@ -14,7 +16,12 @@ from custom_components.gecko.const import (
     MIN_TARGET_TEMP_KEY,
     SHOW_PING_KEY,
 )
-from custom_components.gecko.sensor import GeckoCurrentTemperatureSensor, GeckoSensor
+from custom_components.gecko.date import GeckoReminderDate
+from custom_components.gecko.sensor import (
+    GeckoCurrentTemperatureSensor,
+    GeckoReminderSensor,
+    GeckoSensor,
+)
 
 SPAMAN = SimpleNamespace(unique_id="spa", spa_name="Test Spa", facade=None)
 
@@ -101,3 +108,27 @@ def test_options_flow_rejects_crossed_limits_and_forgets_cleared_ones() -> None:
     flow._update_options = AsyncMock()  # noqa: SLF001
     asyncio.run(flow.async_step_user({SHOW_PING_KEY: True}))
     assert flow.options == {SHOW_PING_KEY: True}
+
+
+def test_reminders_count_from_the_local_date() -> None:
+    """Just after local midnight the UTC date is still the day before."""
+    manager = MagicMock(set_reminder=AsyncMock())
+    manager.get_reminder.return_value = SimpleNamespace(days=1)
+    spaman = SimpleNamespace(
+        unique_id="spa",
+        spa_name="Test Spa",
+        facade=SimpleNamespace(reminders_manager=manager),
+    )
+    reminder_type = GeckoReminderType.RINSE_FILTER
+    due_date = GeckoReminderDate(spaman, entry(), reminder_type)
+    due_sensor = GeckoReminderSensor(spaman, entry(), reminder_type)
+
+    just_after_midnight = datetime(
+        2026, 10, 19, 0, 5, tzinfo=timezone(timedelta(hours=2))
+    )
+    with patch.object(dt_util, "now", return_value=just_after_midnight):
+        assert due_date.native_value.date() == date(2026, 10, 20)
+        assert due_sensor.native_value.date() == date(2026, 10, 20)
+        asyncio.run(due_date.async_set_value(date(2026, 10, 20)))
+
+    manager.set_reminder.assert_awaited_once_with(reminder_type, 1)
