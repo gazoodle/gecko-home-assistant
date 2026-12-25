@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from geckolib import GeckoReminderType, Observable
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.util import dt as dt_util
@@ -110,8 +111,18 @@ def test_options_flow_rejects_crossed_limits_and_forgets_cleared_ones() -> None:
     assert flow.options == {SHOW_PING_KEY: True}
 
 
-def test_reminders_count_from_the_local_date() -> None:
-    """Just after local midnight the UTC date is still the day before."""
+@pytest.mark.parametrize(
+    ("utc_offset", "hour", "minute"),
+    [
+        (2, 0, 5),  # the UTC date is still the day before
+        (-8, 10, 0),  # the UTC date is the same
+        (-8, 20, 0),  # the UTC date is already the day after
+    ],
+)
+def test_reminders_count_from_the_local_date(
+    utc_offset: int, hour: int, minute: int
+) -> None:
+    """A reminder is due on the same local date whatever the time zone."""
     manager = MagicMock(set_reminder=AsyncMock())
     manager.get_reminder.return_value = SimpleNamespace(days=1)
     spaman = SimpleNamespace(
@@ -123,12 +134,14 @@ def test_reminders_count_from_the_local_date() -> None:
     due_date = GeckoReminderDate(spaman, entry(), reminder_type)
     due_sensor = GeckoReminderSensor(spaman, entry(), reminder_type)
 
-    just_after_midnight = datetime(
-        2026, 10, 19, 0, 5, tzinfo=timezone(timedelta(hours=2))
-    )
-    with patch.object(dt_util, "now", return_value=just_after_midnight):
+    local = timezone(timedelta(hours=utc_offset))
+    now = datetime(2026, 10, 19, hour, minute, tzinfo=local)
+    with (
+        patch.object(dt_util, "DEFAULT_TIME_ZONE", local),
+        patch.object(dt_util, "now", return_value=now),
+    ):
         assert due_date.native_value.date() == date(2026, 10, 20)
-        assert due_sensor.native_value.date() == date(2026, 10, 20)
+        assert due_sensor.native_value == datetime(2026, 10, 20, tzinfo=local)
         asyncio.run(due_date.async_set_value(date(2026, 10, 20)))
 
     manager.set_reminder.assert_awaited_once_with(reminder_type, 1)

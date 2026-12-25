@@ -1,7 +1,7 @@
 """Sensor platform for Gecko."""
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from geckolib import (
@@ -137,9 +137,7 @@ class GeckoReminderSensor(GeckoEntityBase, SensorEntity):
         )
         if reminder is None:
             return None
-        today = dt_util.now().date()
-        midnight = datetime(today.year, today.month, today.day, 0, 0, 0, 0, UTC)
-        return midnight + timedelta(reminder.days)
+        return dt_util.start_of_local_day() + timedelta(days=reminder.days)
 
     @property
     def native_unit_of_measurement(self) -> str | None:
