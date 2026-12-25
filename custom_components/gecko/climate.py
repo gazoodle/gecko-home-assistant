@@ -1,7 +1,6 @@
 """Climate platform for Gecko."""
 
 import logging
-from typing import Any
 
 from geckolib import GeckoAsyncFacade, GeckoWaterCare, GeckoWaterHeater
 from homeassistant.components.climate import ClimateEntity
@@ -14,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import CLIMATE, DOMAIN
-from .entity import GeckoEntity
+from .entity import GeckoEntity, GeckoTemperatureControl
 from .spa_manager import GeckoSpaManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,7 +39,7 @@ async def async_setup_entry(
     spaman.platform_loaded(CLIMATE)
 
 
-class GeckoClimate(GeckoEntity, ClimateEntity):
+class GeckoClimate(GeckoTemperatureControl, GeckoEntity, ClimateEntity):
     """Gecko Climate class."""
 
     def __init__(
@@ -59,7 +58,7 @@ class GeckoClimate(GeckoEntity, ClimateEntity):
         super().__init__(spaman, config_entry, automation_entity)
         self._water_care = water_care
         if self._water_care.is_available:
-            self._water_care.watch(self._on_change)
+            self._watch(self._water_care)
 
     @property
     def icon(self) -> str:
@@ -89,40 +88,5 @@ class GeckoClimate(GeckoEntity, ClimateEntity):
         """Set the preset mode asynchronously."""
         await self._water_care.async_set_mode(preset_mode)
 
-    @property
-    def temperature_unit(self) -> str:
-        """Get the current temperature unit."""
-        return self._automation_entity.temperature_unit
-
-    @property
-    def current_temperature(self) -> float:
-        """Get the current temperature."""
-        return self._automation_entity.current_temperature
-
-    @property
-    def target_temperature(self) -> float:
-        """Get the current target temperature."""
-        return self._automation_entity.target_temperature
-
-    @property
-    def min_temp(self) -> float:
-        """Get the minimum temperature."""
-        return self._automation_entity.min_temp
-
-    @property
-    def max_temp(self) -> float:
-        """Get the maximum temperature."""
-        return self._automation_entity.max_temp
-
-    async def async_set_temperature(self, **kwargs: Any) -> None:
-        """Set the target temperature asyncronously."""
-        await self._automation_entity.async_set_target_temperature(
-            kwargs["temperature"]
-        )
-
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Fake function to set HVAC mode."""
-
-    def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
-        self._attr_available = self._automation_entity.is_available
-        return super()._on_change(_sender, _old_value, _new_value)

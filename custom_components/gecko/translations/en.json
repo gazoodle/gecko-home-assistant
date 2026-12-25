@@ -5,32 +5,44 @@
         "title": "Gecko Setup",
         "description": "Please provide the address of your SPA, or leave it blank to scan your network for available ones.",
         "data": {
-          "ipaddress": "Address"
+          "spaipaddress": "Address"
         }
       },
       "pick": {
         "title": "Pick a spa to connect to.",
         "description": "",
         "data": {
-          "spalist": "Select your spa"
+          "spaname": "Select your spa"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the spa address",
+        "description": "Enter the new address of your spa, or leave it blank to find the spa by scanning your network.",
+        "data": {
+          "spaipaddress": "Address"
         }
       }
     },
     "error": {
-      "no_spa": "Couldn't find a spa at that address, please try again.",
-      "not_ip": "Please enter a valid IP address, or leave the field blank to scan."
+      "no_spa": "Couldn't find a spa at that address, please try again."
     },
     "abort": {
-      "no_spas": "No spas were found on your network. Please ensure you're on the same LAN as the in.touch2 module and check the results against the iOS or Android apps."
+      "no_spas": "No spas were found on your network. Please ensure you're on the same LAN as the in.touch2 module and check the results against the iOS or Android apps.",
+      "reconfigure_successful": "The address was changed and the spa is being reconnected."
     }
   },
   "options": {
     "step": {
       "user": {
         "data": {
-          "show_ping": "Show the ping sensor (will affect log file size)"
+          "show_ping": "Show the ping sensor (will affect log file size)",
+          "min_target_temp": "Lowest target temperature that can be set (in the spa's own unit, blank for the spa's limit)",
+          "max_target_temp": "Highest target temperature that can be set (in the spa's own unit, blank for the spa's limit)"
         }
       }
+    },
+    "error": {
+      "min_above_max": "The lowest target temperature must be below the highest."
     }
   }
 }

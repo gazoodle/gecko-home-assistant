@@ -1,7 +1,6 @@
 """Water heater platform for Gecko."""
 
 import logging
-from typing import Any
 
 from geckolib import GeckoAsyncFacade, GeckoWaterHeaterAbstract
 from homeassistant.components.water_heater import (
@@ -13,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, WATER_HEATER
-from .entity import GeckoEntity
+from .entity import GeckoEntity, GeckoTemperatureControl
 from .spa_manager import GeckoSpaManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,7 +43,7 @@ async def async_setup_entry(
     spaman.platform_loaded(WATER_HEATER)
 
 
-class GeckoHAWaterHeater(GeckoEntity, WaterHeaterEntity):
+class GeckoHAWaterHeater(GeckoTemperatureControl, GeckoEntity, WaterHeaterEntity):
     """Gecko Water Heater class."""
 
     def __init__(
@@ -68,38 +67,3 @@ class GeckoHAWaterHeater(GeckoEntity, WaterHeaterEntity):
     def current_operation(self) -> str:
         """The current operation."""
         return self._automation_entity.current_operation
-
-    @property
-    def temperature_unit(self) -> str:
-        """Get the current temperature unit."""
-        return self._automation_entity.temperature_unit
-
-    @property
-    def current_temperature(self) -> float:
-        """Get the current temperature."""
-        return self._automation_entity.current_temperature
-
-    @property
-    def target_temperature(self) -> float:
-        """Get the current target temperature."""
-        return self._automation_entity.target_temperature
-
-    @property
-    def min_temp(self) -> float:
-        """Get the minimum temperature."""
-        return self._automation_entity.min_temp
-
-    @property
-    def max_temp(self) -> float:
-        """Get the maximum temperature."""
-        return self._automation_entity.max_temp
-
-    async def async_set_temperature(self, **kwargs: Any) -> None:
-        """Set the target temperature asyncronously."""
-        await self._automation_entity.async_set_target_temperature(
-            kwargs["temperature"]
-        )
-
-    def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
-        self._attr_available = self._automation_entity.is_available
-        return super()._on_change(_sender, _old_value, _new_value)

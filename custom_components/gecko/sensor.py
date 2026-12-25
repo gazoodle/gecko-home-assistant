@@ -4,8 +4,17 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from geckolib import GeckoAutomationBase, GeckoErrorSensor, GeckoReminderType
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from geckolib import (
+    GeckoAutomationBase,
+    GeckoErrorSensor,
+    GeckoReminderType,
+    GeckoWaterHeater,
+)
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
@@ -47,25 +56,18 @@ async def async_setup_entry(
             GeckoSensor(spaman, entry, spaman.channel_sensor, EntityCategory.DIAGNOSTIC)
         )
     if spaman.can_use_facade and spaman.facade is not None:
-        if spaman.facade.water_heater.is_available:
+        heater = spaman.facade.water_heater
+        if heater.is_available:
             sensors.append(
                 GeckoCurrentTemperatureSensor(
-                    spaman,
-                    entry,
-                    spaman.facade.water_heater.current_temperature_sensor,
-                    spaman.facade.water_heater,
+                    spaman, entry, heater.current_temperature_sensor, heater
                 )
             )
-            sensors.append(
-                GeckoSensor(
-                    spaman, entry, spaman.facade.water_heater.target_temperature_sensor
-                )
-            )
-            sensors.append(
-                GeckoSensor(
-                    spaman,
-                    entry,
-                    spaman.facade.water_heater.real_target_temperature_sensor,
+            sensors.extend(
+                GeckoTemperatureSensor(spaman, entry, sensor, heater)
+                for sensor in (
+                    heater.target_temperature_sensor,
+                    heater.real_target_temperature_sensor,
                 )
             )
         sensors.extend(
@@ -122,7 +124,7 @@ class GeckoReminderSensor(GeckoEntityBase, SensorEntity):
             spaman.spa_name,
         )
         self._reminder_type = reminder_type
-        self.spaman.facade.reminders_manager.watch(self._on_change)
+        self._watch(self.spaman.facade.reminders_manager)
 
     @property
     def native_value(self) -> datetime | None:
@@ -171,11 +173,6 @@ class GeckoReminderSensor(GeckoEntityBase, SensorEntity):
             return "Change Vision cartridge"
         return "Unknown"
 
-    def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
-        """Notify HA of the change."""
-        if self.hass is not None:
-            self.async_schedule_update_ha_state(force_refresh=True)
-
 
 class GeckoErrorTextSensor(GeckoEntityBase, SensorEntity):
     """Gecko text error sensor class."""
@@ -195,7 +192,7 @@ class GeckoErrorTextSensor(GeckoEntityBase, SensorEntity):
             spaman.spa_name,
         )
         self._error_sensor = error_sensor
-        self._error_sensor.watch(self._on_change)
+        self._watch(self._error_sensor)
         self._entity_category = EntityCategory.DIAGNOSTIC
 
     @property
@@ -215,30 +212,41 @@ class GeckoErrorTextSensor(GeckoEntityBase, SensorEntity):
         """Get icon."""
         return "mdi:alert"
 
-    def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
-        """Notify HA of the change."""
-        if self.hass is not None:
-            self.async_schedule_update_ha_state(force_refresh=True)
 
+class GeckoTemperatureSensor(GeckoSensor):
+    """One of the heater's temperatures."""
 
-class GeckoCurrentTemperatureSensor(GeckoSensor):
-    """Current temperature sensor."""
-
-    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
 
     def __init__(
         self,
         spaman: GeckoSpaManager,
         config_entry: ConfigEntry,
         automation_entity: GeckoAutomationBase,
-        valid_entity: GeckoAutomationBase,
-        entity_category: EntityCategory | None = None,
+        heater: GeckoWaterHeater,
     ) -> None:
-        """Initialize the current temp sensor."""
-        super().__init__(spaman, config_entry, automation_entity, entity_category)
-        self.valid_entity = valid_entity
-        self.valid_entity.watch(self._on_change)
+        """Initialize the temperature sensor."""
+        super().__init__(spaman, config_entry, automation_entity)
+        self._heater = heater
+        self._watch(heater)
 
-    def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
-        self._attr_available = self.valid_entity.is_available
-        return super()._on_change(_sender, _old_value, _new_value)
+    @property
+    def native_unit_of_measurement(self) -> str:
+        """Return the unit as °C or °F, the sensor itself only says C or F."""
+        return self._heater.temperature_unit
+
+    @property
+    def device_class(self) -> SensorDeviceClass:
+        """Return the device class of the sensor."""
+        return SensorDeviceClass.TEMPERATURE
+
+
+class GeckoCurrentTemperatureSensor(GeckoTemperatureSensor):
+    """Current temperature sensor."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the water temperature, None while the spa can't vouch for it."""
+        return self._heater.current_temperature

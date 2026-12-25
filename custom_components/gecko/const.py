@@ -50,6 +50,8 @@ PLATFORMS = [
 
 # Option keys
 SHOW_PING_KEY = "show_ping"
+MIN_TARGET_TEMP_KEY = "min_target_temp"
+MAX_TARGET_TEMP_KEY = "max_target_temp"
 
 # Configuration and options
 CONF_SPA_NAME = "spaname"

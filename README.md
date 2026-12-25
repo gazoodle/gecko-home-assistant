@@ -44,6 +44,33 @@ provide the ability to control your spa. This functionality is local only.
 
 # Version History
 
+## v0.1.34
+ - Needs Home Assistant 2026.11 or later
+ - Bump geckolib to 1.0.17. The heater, climate and temperature entities are now created
+   even when the spa pack reports that its temperature reading is not valid, which it does
+   after a power cycle. The current temperature shows as unknown until the reading is valid
+   again ([#178](https://github.com/gazoodle/gecko-home-assistant/issues/178)).
+   Thanks to @plgelinas for the investigation in #230
+ - Entities stop watching the spa when Home Assistant removes them. Every reconnection
+   used to leave the old entities in memory
+   ([#205](https://github.com/gazoodle/gecko-home-assistant/issues/205))
+ - Temperature sensors have the temperature device class, °C or °F as their unit and one
+   decimal place. The current temperature also records long-term statistics. Thanks to @horspiste
+   ([#218](https://github.com/gazoodle/gecko-home-assistant/issues/218),
+   [#171](https://github.com/gazoodle/gecko-home-assistant/issues/171))
+ - Fix the Home Assistant deprecation warnings for device info, temperature properties and
+   the connection class. Thanks to @jmichelsen
+   ([#265](https://github.com/gazoodle/gecko-home-assistant/issues/265),
+   [#261](https://github.com/gazoodle/gecko-home-assistant/issues/261),
+   [#260](https://github.com/gazoodle/gecko-home-assistant/issues/260))
+ - The spa address can be a host name. Thanks to @gregprosser
+ - The spa address can be changed from the integration's Reconfigure menu
+   ([#188](https://github.com/gazoodle/gecko-home-assistant/issues/188))
+ - New options for the lowest and highest target temperature that can be set
+   ([#262](https://github.com/gazoodle/gecko-home-assistant/issues/262))
+ - Releases now carry a `gecko.zip` that HACS installs from, so HACS can show a download count
+   ([#250](https://github.com/gazoodle/gecko-home-assistant/issues/250))
+
 ## v0.1.33
  - Bump geckolib to 1.0.16, which fixes the silent loss of the spa push subscription that
    left entities stale for hours while the spa still showed as connected

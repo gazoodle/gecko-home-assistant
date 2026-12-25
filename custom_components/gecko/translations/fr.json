@@ -5,32 +5,44 @@
         "title": "Configuration Gecko",
         "description": "Svp fournir l'adresse de votre spa, ou laisser en blanc pour rechercher un spa présent sur le réseau.",
         "data": {
-          "ipaddress": "Adresse"
+          "spaipaddress": "Adresse"
         }
       },
       "pick": {
         "title": "Choisir un spa pour s'y connecter.",
         "description": "",
         "data": {
-          "spalist": "Choisir votre spa."
+          "spaname": "Choisir votre spa."
+        }
+      },
+      "reconfigure": {
+        "title": "Changer l'adresse du spa",
+        "description": "Svp fournir la nouvelle adresse de votre spa, ou laisser en blanc pour rechercher le spa sur le réseau.",
+        "data": {
+          "spaipaddress": "Adresse"
         }
       }
     },
     "error": {
-      "no_spa": "ne peut trouver un spa à cette adresse. Svp essayer de nouveau.",
-      "not_ip": "Svp entrer une adresse IP valide ou laisser le champ en blanc pour le rechercher."
+      "no_spa": "ne peut trouver un spa à cette adresse. Svp essayer de nouveau."
     },
     "abort": {
-      "no_spas": "Aucun spa trouvé sur votre réseau. Svp vous assurerque vous etes sur le même réseau que le module in.touch2 et vérifier le résultat de nouveau sur l'appli iOS ou Android."
+      "no_spas": "Aucun spa trouvé sur votre réseau. Svp vous assurerque vous etes sur le même réseau que le module in.touch2 et vérifier le résultat de nouveau sur l'appli iOS ou Android.",
+      "reconfigure_successful": "L'adresse a été changée et le spa se reconnecte."
     }
   },
   "options": {
     "step": {
       "user": {
         "data": {
-          "show_ping": "Afficher le capteur de ping (Affetera la taille du fichier journal)"
+          "show_ping": "Afficher le capteur de ping (Affetera la taille du fichier journal)",
+          "min_target_temp": "Température cible la plus basse permise (dans l'unité du spa, laisser en blanc pour la limite du spa)",
+          "max_target_temp": "Température cible la plus haute permise (dans l'unité du spa, laisser en blanc pour la limite du spa)"
         }
       }
+    },
+    "error": {
+      "min_above_max": "La température cible la plus basse doit être inférieure à la plus haute."
     }
   }
 }

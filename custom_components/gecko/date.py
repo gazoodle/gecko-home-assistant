@@ -74,7 +74,7 @@ class GeckoReminderDate(GeckoEntityBase, DateEntity):
             spaman.spa_name,
         )
         self._reminder_type = reminder_type
-        self.spaman.facade.reminders_manager.watch(self._on_change)
+        self._watch(self.spaman.facade.reminders_manager)
         self._entity_category = EntityCategory.CONFIG
 
     @property
@@ -134,8 +134,3 @@ class GeckoReminderDate(GeckoEntityBase, DateEntity):
         if thetype == GeckoReminderType.CHANGE_VISION_CARTRIDGE:
             return "Change Vision cartridge"
         return "Unknown"
-
-    def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
-        """Notify HA of the change."""
-        if self.hass is not None:
-            self.async_schedule_update_ha_state(force_refresh=True)

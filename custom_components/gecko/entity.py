@@ -9,7 +9,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 
-from .const import DOMAIN
+from .const import DOMAIN, MAX_TARGET_TEMP_KEY, MIN_TARGET_TEMP_KEY
 from .spa_manager import GeckoSpaManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,7 +33,30 @@ class GeckoEntityBase(Entity):
         self._name = name
         self._parent_name = parent_name
         self._entity_category: str | None = None
+        self._watched: list[Observable] = []
         _LOGGER.info("Setup entity %r", self)
+
+    def _watch(self, observable: Observable) -> None:
+        """Ask for change notifications from a geckolib observable."""
+        if observable not in self._watched:
+            self._watched.append(observable)
+
+    async def async_added_to_hass(self) -> None:
+        """Start watching, and stop again when Home Assistant removes the entity."""
+        await super().async_added_to_hass()
+
+        # Some observables (the status and ping sensors) outlive the platforms,
+        # which are reloaded on every connection state change. An entity that
+        # stayed in their observer lists would never be freed, so the watch is
+        # tied to the entity's time in Home Assistant.
+        for observable in self._watched:
+            observable.watch(self._on_change)
+            self.async_on_remove(lambda o=observable: o.unwatch(self._on_change))
+
+    def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
+        """Notify HA of the change."""
+        if self.hass is not None:
+            self.async_schedule_update_ha_state(force_refresh=True)
 
     @property
     def unique_id(self) -> str:
@@ -110,11 +133,54 @@ class GeckoEntity(GeckoEntityBase):
         )
         self._automation_entity = automation_entity
         if isinstance(automation_entity, Observable):
-            self._automation_entity.watch(self._on_change)
+            self._watch(automation_entity)
         if entity_category is not None:
             self._entity_category = entity_category
 
-    def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
-        """Notify HA of the change."""
-        if self.hass is not None:
-            self.async_schedule_update_ha_state(force_refresh=True)
+
+class GeckoTemperatureControl:
+    """
+    Temperature members shared by the climate and water heater entities.
+
+    List it before GeckoEntity so these win over the Home Assistant defaults.
+    """
+
+    _automation_entity: Any
+    config_entry: ConfigEntry
+
+    @property
+    def native_temperature_unit(self) -> str:
+        """Get the temperature unit of the spa."""
+        return self._automation_entity.temperature_unit
+
+    @property
+    def native_current_temperature(self) -> float | None:
+        """Get the current temperature, None while the spa can't vouch for it."""
+        return self._automation_entity.current_temperature
+
+    @property
+    def native_target_temperature(self) -> float | None:
+        """Get the target temperature."""
+        return self._automation_entity.target_temperature
+
+    @property
+    def min_temp(self) -> float:
+        """Get the minimum temperature, raised by the option if it is set."""
+        return max(
+            self._automation_entity.min_temp,
+            self.config_entry.options.get(MIN_TARGET_TEMP_KEY, float("-inf")),
+        )
+
+    @property
+    def max_temp(self) -> float:
+        """Get the maximum temperature, lowered by the option if it is set."""
+        return min(
+            self._automation_entity.max_temp,
+            self.config_entry.options.get(MAX_TARGET_TEMP_KEY, float("inf")),
+        )
+
+    async def async_set_temperature(self, **kwargs: Any) -> None:
+        """Set the target temperature asynchronously."""
+        await self._automation_entity.async_set_target_temperature(
+            kwargs["temperature"]
+        )
