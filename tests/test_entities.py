@@ -1,11 +1,14 @@
 """Entity tests that need neither a spa nor a running Home Assistant."""
 
 import asyncio
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from geckolib import Observable
+import pytest
+from geckolib import GeckoReminderType, Observable
 from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.util import dt as dt_util
 
 from custom_components.gecko.climate import GeckoClimate
 from custom_components.gecko.config_flow import GeckoOptionsFlowHandler
@@ -14,7 +17,12 @@ from custom_components.gecko.const import (
     MIN_TARGET_TEMP_KEY,
     SHOW_PING_KEY,
 )
-from custom_components.gecko.sensor import GeckoCurrentTemperatureSensor, GeckoSensor
+from custom_components.gecko.date import GeckoReminderDate
+from custom_components.gecko.sensor import (
+    GeckoCurrentTemperatureSensor,
+    GeckoReminderSensor,
+    GeckoSensor,
+)
 
 SPAMAN = SimpleNamespace(unique_id="spa", spa_name="Test Spa", facade=None)
 
@@ -101,3 +109,39 @@ def test_options_flow_rejects_crossed_limits_and_forgets_cleared_ones() -> None:
     flow._update_options = AsyncMock()  # noqa: SLF001
     asyncio.run(flow.async_step_user({SHOW_PING_KEY: True}))
     assert flow.options == {SHOW_PING_KEY: True}
+
+
+@pytest.mark.parametrize(
+    ("utc_offset", "hour", "minute"),
+    [
+        (2, 0, 5),  # the UTC date is still the day before
+        (-8, 10, 0),  # the UTC date is the same
+        (-8, 20, 0),  # the UTC date is already the day after
+    ],
+)
+def test_reminders_count_from_the_local_date(
+    utc_offset: int, hour: int, minute: int
+) -> None:
+    """A reminder is due on the same local date whatever the time zone."""
+    manager = MagicMock(set_reminder=AsyncMock())
+    manager.get_reminder.return_value = SimpleNamespace(days=1)
+    spaman = SimpleNamespace(
+        unique_id="spa",
+        spa_name="Test Spa",
+        facade=SimpleNamespace(reminders_manager=manager),
+    )
+    reminder_type = GeckoReminderType.RINSE_FILTER
+    due_date = GeckoReminderDate(spaman, entry(), reminder_type)
+    due_sensor = GeckoReminderSensor(spaman, entry(), reminder_type)
+
+    local = timezone(timedelta(hours=utc_offset))
+    now = datetime(2026, 10, 19, hour, minute, tzinfo=local)
+    with (
+        patch.object(dt_util, "DEFAULT_TIME_ZONE", local),
+        patch.object(dt_util, "now", return_value=now),
+    ):
+        assert due_date.native_value.date() == date(2026, 10, 20)
+        assert due_sensor.native_value == datetime(2026, 10, 20, tzinfo=local)
+        asyncio.run(due_date.async_set_value(date(2026, 10, 20)))
+
+    manager.set_reminder.assert_awaited_once_with(reminder_type, 1)
