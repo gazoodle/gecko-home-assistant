@@ -1,0 +1,28 @@
+name: "Release"
+
+on:
+  release:
+    types:
+      - "published"
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    name: "Attach gecko.zip"
+    runs-on: "ubuntu-latest"
+    steps:
+        - name: "Checkout the repository"
+          uses: "actions/checkout@v6.0.2"
+
+        # HACS installs from this asset (zip_release in hacs.json) and reads
+        # its download count, so the integration's files sit at the zip's root.
+        - name: "Zip the integration"
+          working-directory: "custom_components/gecko"
+          run: zip -r "${{ runner.temp }}/gecko.zip" . -x "__pycache__/*"
+
+        - name: "Upload the zip to the release"
+          env:
+            GH_TOKEN: ${{ github.token }}
+          run: gh release upload "${{ github.event.release.tag_name }}" "${{ runner.temp }}/gecko.zip"
