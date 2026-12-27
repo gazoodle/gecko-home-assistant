@@ -44,6 +44,12 @@ provide the ability to control your spa. This functionality is local only.
 
 # Version History
 
+## v0.1.35
+ - Reminders are counted from the date in Home Assistant's time zone. They used to use
+   the UTC date, so a reminder could show a day early, and a date that was set could end
+   up a day late. Thanks to @christianh87, PR #267
+ - Bump geckolib to 1.0.19. Nothing changes in how the integration behaves
+
 ## v0.1.34
  - Needs Home Assistant 2026.11 or later
  - Bump geckolib to 1.0.17. The heater, climate and temperature entities are now created

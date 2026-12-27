@@ -23,6 +23,7 @@ from custom_components.gecko.sensor import (
     GeckoReminderSensor,
     GeckoSensor,
 )
+from custom_components.gecko.water_heater import GeckoHAWaterHeater
 
 SPAMAN = SimpleNamespace(unique_id="spa", spa_name="Test Spa", facade=None)
 
@@ -81,6 +82,12 @@ def test_current_temperature_is_unknown_while_not_valid() -> None:
     assert sensor.native_value is None
     assert sensor.native_unit_of_measurement == "°C"
     assert sensor.device_class is SensorDeviceClass.TEMPERATURE
+
+    # The climate and water heater entities read the same value.
+    climate = GeckoClimate(SPAMAN, entry(), heater, FakeSensor())
+    water_heater = GeckoHAWaterHeater(SPAMAN, entry(), heater)
+    assert climate.native_current_temperature is None
+    assert water_heater.native_current_temperature is None
 
 
 def test_target_limits_narrow_but_never_widen_the_spa_range() -> None:
