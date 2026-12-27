@@ -1,6 +1,6 @@
-colorlog==6.10.1
+colorlog==6.12.0
 geckolib==1.0.17
 homeassistant==2026.12.3
-pip>=21.3.1
+pip>=26.2.2
 pytest==9.2.0
-ruff==0.14.14
+ruff==0.17.3

@@ -8,6 +8,7 @@ select = [
 ]
 
 ignore = [
+    "CPY001", # no copyright notice at the top of each file
     "ANN401", # Dynamically typed expressions (typing.Any) are disallowed
     "D203", # no-blank-line-before-class (incompatible with formatter)
     "D212", # multi-line-summary-first-line (incompatible with formatter)
