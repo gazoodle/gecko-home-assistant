@@ -90,6 +90,21 @@ def test_current_temperature_is_unknown_while_not_valid() -> None:
     assert water_heater.native_current_temperature is None
 
 
+def test_text_sensor_with_no_unit_passes_through_unchanged() -> None:
+    """The Onzen start and duration are strings such as 06:00, with no unit."""
+    onzen_start = FakeSensor()
+    onzen_start.state = "06:00"
+    onzen_start.unit_of_measurement = None
+
+    sensor = GeckoSensor(SPAMAN, entry(), onzen_start)
+
+    assert sensor.native_unit_of_measurement is None
+    assert sensor.device_class is None
+    # Home Assistant rejects a non-numeric state on a sensor that has a unit
+    # or a numeric device class, so ask it for the state it would record.
+    assert sensor.state == "06:00"
+
+
 def test_target_limits_narrow_but_never_widen_the_spa_range() -> None:
     """The limit options are clamped to what the spa allows."""
     heater, water_care = FakeHeater(), FakeSensor()

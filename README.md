@@ -44,6 +44,18 @@ provide the ability to control your spa. This functionality is local only.
 
 # Version History
 
+## v0.1.36
+ - Bump geckolib to 1.0.20. A spa with an Onzen salt water system gets four new read-only
+   entities: sensors for the Onzen start time, duration and runs per day, and a binary
+   sensor that is on while the spa pack is asking the Onzen to run. A spa without an Onzen
+   gets nothing new
+   ([geckolib #32](https://github.com/gazoodle/geckolib/issues/32))
+ - The Onzen support is tested against one user's snapshot of an inYT pack, served by the
+   simulator, and not against a real spa. Older packs that name the fields differently,
+   and inXM packs, are handled in the library but untested. The binary sensor follows the
+   pack's `ProgOutputRequest` flag, and nobody has yet confirmed on a real Onzen that
+   this means it is running
+
 ## v0.1.35
  - Reminders are counted from the date in Home Assistant's time zone. They used to use
    the UTC date, so a reminder could show a day early, and a date that was set could end
