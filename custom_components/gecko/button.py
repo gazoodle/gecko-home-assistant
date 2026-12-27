@@ -1,7 +1,7 @@
 """Button platform for Gecko."""
 
-import datetime
 import logging
+from datetime import datetime
 
 from geckolib.automation.button import GeckoButton as GeckoLibButton
 from homeassistant.components.button import ButtonEntity
@@ -128,7 +128,7 @@ class GeckoSnapshotButton(GeckoEntityBase, ButtonEntity):
         _LOGGER.info(dump)
 
         persistent_body = (
-            f"A snapshot of your Gecko system was taken at {datetime.datetime.now().astimezone().isoformat()}\n"  # noqa: E501
+            f"A snapshot of your Gecko system was taken at {datetime.now().astimezone().isoformat()}\n"  # noqa: E501
             f"<details>"
             f"<summary>Click to expand</summary>\n\n"
             f"```{data}```"
