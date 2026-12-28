@@ -14,7 +14,7 @@ jobs:
     runs-on: "ubuntu-latest"
     steps:
         - name: "Checkout the repository"
-          uses: "actions/checkout@v6.0.2"
+          uses: "actions/checkout@v7.0.1"
 
         # HACS installs from this asset (zip_release in hacs.json) and reads
         # its download count, so the integration's files sit at the zip's root.
