@@ -44,6 +44,13 @@ provide the ability to control your spa. This functionality is local only.
 
 # Version History
 
+## v0.1.37
+ - Fix entities that stopped working after the spa reconnected. Since 0.1.34, a
+   reconnection logged "Platform gecko does not generate unique IDs" and left entities
+   unavailable or stuck on their old values until Home Assistant was restarted. The
+   entity clean-up added in 0.1.34 failed when the library had already let go of the
+   entity, which it does on every reconnection
+
 ## v0.1.36
  - Bump geckolib to 1.0.20. A spa with an Onzen salt water system gets four new read-only
    entities: sensors for the Onzen start time, duration and runs per day, and a binary

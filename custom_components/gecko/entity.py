@@ -1,6 +1,7 @@
 """GeckoEntity class."""
 
 import logging
+from contextlib import suppress
 from typing import Any
 
 from geckolib import GeckoAutomationBase, Observable
@@ -51,7 +52,17 @@ class GeckoEntityBase(Entity):
         # tied to the entity's time in Home Assistant.
         for observable in self._watched:
             observable.watch(self._on_change)
-            self.async_on_remove(lambda o=observable: o.unwatch(self._on_change))
+            self.async_on_remove(lambda o=observable: self._unwatch(o))
+
+    def _unwatch(self, observable: Observable) -> None:
+        """Stop watching, whether or not geckolib has already dropped us."""
+        # geckolib calls unwatch_all on every device when it tears a facade
+        # down, which is before Home Assistant removes the entities. unwatch
+        # raises if the observer has gone, and an exception here stops the
+        # removal half way: the old state stays, and the entities made after
+        # the reconnection are refused as duplicates.
+        with suppress(ValueError):
+            observable.unwatch(self._on_change)
 
     def _on_change(self, _sender: Any, _old_value: Any, _new_value: Any) -> None:
         """Notify HA of the change."""

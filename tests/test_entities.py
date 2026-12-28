@@ -72,6 +72,27 @@ def test_entity_stops_watching_when_removed() -> None:
     assert not status.has_observers
 
 
+def test_entity_can_be_removed_after_the_library_cleared_its_observers() -> None:
+    """
+    Removal must finish when geckolib has already dropped the observers.
+
+    geckolib calls unwatch_all on every device when it tears a facade down,
+    which is before Home Assistant removes the entities. A removal that raised
+    left the old state behind, and the entities made after the reconnection
+    were then refused as duplicates.
+    """
+    status = FakeSensor()
+
+    async def remove_after_teardown() -> None:
+        entity = GeckoSensor(SPAMAN, entry(), status)
+        entity.hass = MagicMock(loop=asyncio.get_running_loop())
+        await entity.async_added_to_hass()
+        status.unwatch_all()
+        await entity.async_remove()
+
+    asyncio.run(remove_after_teardown())
+
+
 def test_current_temperature_is_unknown_while_not_valid() -> None:
     """The sensor stays, with no value, while the pack flags TempNotValid."""
     heater = FakeHeater()
