@@ -3,4 +3,4 @@ geckolib==1.0.20
 homeassistant==2026.12.3
 pip>=26.2.2
 pytest==9.2.0
-ruff==0.17.3
+ruff==0.17.8
