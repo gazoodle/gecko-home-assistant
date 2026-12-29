@@ -10,6 +10,7 @@ from geckolib import GeckoReminderType, Observable
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.util import dt as dt_util
 
+from custom_components.gecko import async_reload_entry
 from custom_components.gecko.climate import GeckoClimate
 from custom_components.gecko.config_flow import GeckoOptionsFlowHandler
 from custom_components.gecko.const import (
@@ -188,3 +189,14 @@ def test_reminders_count_from_the_local_date(
         asyncio.run(due_date.async_set_value(date(2026, 10, 20)))
 
     manager.set_reminder.assert_awaited_once_with(reminder_type, 1)
+
+
+def test_reload_goes_through_home_assistant_so_the_listener_is_removed() -> None:
+    """Issue 269: a hand-made unload and setup left the update listener behind."""
+    hass = MagicMock()
+    hass.config_entries.async_reload = AsyncMock()
+    entry = SimpleNamespace(entry_id="entry")
+
+    asyncio.run(async_reload_entry(hass, entry))
+
+    hass.config_entries.async_reload.assert_awaited_once_with("entry")

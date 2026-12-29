@@ -44,6 +44,12 @@ provide the ability to control your spa. This functionality is local only.
 
 # Version History
 
+## v0.1.38
+ - Fix old spa connections being left running after using Reconfigure or changing the
+   options (#269). Each change added another reload, and the extra reloads left earlier
+   connections talking to the spa, even after the entry was disabled, until Home
+   Assistant was restarted. Reconfigure with an unchanged address no longer reloads
+
 ## v0.1.37
  - Fix entities that stopped working after the spa reconnected. Since 0.1.34, a
    reconnection logged "Platform gecko does not generate unique IDs" and left entities

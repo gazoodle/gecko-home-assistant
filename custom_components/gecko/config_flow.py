@@ -157,7 +157,9 @@ class GeckoFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             # The address isn't probed here. A wrong one shows on the status
             # sensor after the reload, and can be corrected the same way.
-            return self.async_update_reload_and_abort(
+            # The update listener reloads the entry, so this must not ask for
+            # a second reload.
+            return self.async_update_and_abort(
                 entry,
                 data_updates={CONF_SPA_ADDRESS: user_input.get(CONF_SPA_ADDRESS)},
             )
